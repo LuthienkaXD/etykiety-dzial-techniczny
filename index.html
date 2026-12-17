@@ -1544,6 +1544,10 @@
       body.printing-mat .mat-print-header {
         display: block !important;
       }
+      body.printing-mat .mat-row-duplicate,
+      body.printing-mat .mat-row-duplicate td {
+        background-color: transparent !important;
+      }
     }
     .mat-print-header {
       display: none;
@@ -1602,6 +1606,12 @@
       border: 1px solid #fda4af;
     }
 
+    /* Powtarzające się pozycje w wykazie - delikatne żółte podświetlenie informacyjne (tylko na ekranie) */
+    .mat-row-duplicate,
+    .mat-row-duplicate td {
+      background-color: #fefce8 !important;
+    }
+
   </style>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -1646,6 +1656,9 @@
         </button>
         <button class="btn-nav" id="btnNavPaintProducers" onclick="openPaintProducersModal()" style="display: none;">
           🎨 Producenci farb
+        </button>
+        <button class="btn-nav" id="btnNavPaintArea" onclick="openPaintAreaModal()">
+          📐 Powierzchnia do malowania
         </button>
         <button class="btn-nav" id="adminPanelNavBtn" onclick="openAdminModal()" style="display: none; background: #fef3c7; color: #92400e; border-color: #fcd34d;">
           👑 Panel Administratora
@@ -3490,6 +3503,93 @@
 </div>
 
 <!-- Modal Magazynu Profili (Wykaz materiałów) -->
+<!-- MODAL: PRZELICZNIK POWIERZCHNI DO MALOWANIA -->
+<div class="modal-overlay" id="paintAreaModal">
+  <div class="modal-content" style="max-width: 780px; width: 95%;">
+    <div class="modal-header">
+      <h3>📐 Przelicznik powierzchni do malowania (na 1 m²)</h3>
+      <button type="button" class="close-btn" onclick="closePaintAreaModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start;">
+        <!-- Lewa kolumna: wybór profilu, rysunek SVG i wymiary -->
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">1. Wybierz typ profilu:</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;">
+            <button type="button" id="btnPaintType_square" class="mat-type-btn active" onclick="selectPaintAreaType('square')" style="padding: 8px; font-size: 12px;">⬜ Profil prostokątny</button>
+            <button type="button" id="btnPaintType_flat" class="mat-type-btn" onclick="selectPaintAreaType('flat')" style="padding: 8px; font-size: 12px;">➖ Płaskownik</button>
+            <button type="button" id="btnPaintType_angle" class="mat-type-btn" onclick="selectPaintAreaType('angle')" style="padding: 8px; font-size: 12px;">📐 Kątownik (L)</button>
+            <button type="button" id="btnPaintType_tee" class="mat-type-btn" onclick="selectPaintAreaType('tee')" style="padding: 8px; font-size: 12px;">⊤ Teownik (T)</button>
+          </div>
+
+          <!-- Rysunek przekroju SVG -->
+          <div id="paintAreaSvgBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 12px; min-height: 150px; display: flex; align-items: center; justify-content: center;">
+          </div>
+
+          <!-- Wymiary -->
+          <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">2. Podaj wymiary [mm] oraz ilość:</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px;">
+            <div>
+              <label id="paintLabelA" style="font-size: 11px; font-weight: 600; color: #475569;">Szerokość A [mm]:</label>
+              <input type="number" id="paintDimA" class="form-control" value="80" min="0" step="0.1" style="font-size: 13px; padding: 6px;" oninput="recalcPaintArea()">
+            </div>
+            <div id="paintDimBWrapper">
+              <label id="paintLabelB" style="font-size: 11px; font-weight: 600; color: #475569;">Wysokość B [mm]:</label>
+              <input type="number" id="paintDimB" class="form-control" value="40" min="0" step="0.1" style="font-size: 13px; padding: 6px;" oninput="recalcPaintArea()">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 600; color: #b45309;">Grubość t [mm]:</label>
+              <input type="number" id="paintDimT" class="form-control" value="2" min="0" step="0.1" style="font-size: 13px; padding: 6px;" oninput="recalcPaintArea()">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div>
+              <label style="font-size: 11px; font-weight: 600; color: #475569;">Długość odcinka L [mm]:</label>
+              <input type="number" id="paintDimLen" class="form-control" value="1000" min="1" step="1" style="font-size: 13px; padding: 6px;" oninput="recalcPaintArea()">
+            </div>
+            <div>
+              <label style="font-size: 11px; font-weight: 600; color: #475569;">Ilość sztuk [szt.]:</label>
+              <input type="number" id="paintDimQty" class="form-control" value="1" min="1" step="1" style="font-size: 13px; padding: 6px;" oninput="recalcPaintArea()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Prawa kolumna: automatyczne wyniki -->
+        <div style="background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 10px; padding: 14px;">
+          <div style="font-size: 13px; font-weight: 800; color: #0369a1; margin-bottom: 12px; border-bottom: 1px solid #bae6fd; padding-bottom: 6px;">
+            🎨 Wyniki przeliczenia powierzchni
+          </div>
+
+          <div style="margin-bottom: 10px;">
+            <div style="font-size: 11px; color: #475569;">Obwód malowania przekroju:</div>
+            <div id="paintResPerimeter" style="font-size: 16px; font-weight: 700; color: #0f172a;">240.0 mm</div>
+          </div>
+
+          <div style="background: #ffffff; border: 1px solid #e0f2fe; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div style="font-size: 11px; color: #0369a1; font-weight: 700;">Powierzchnia 1 metra bieżącego (1 mb):</div>
+            <div id="paintResPerMeter" style="font-size: 22px; font-weight: 800; color: #0284c7;">0.240 m²/mb</div>
+          </div>
+
+          <div style="background: #ffffff; border: 1px solid #e0f2fe; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div style="font-size: 11px; color: #0369a1; font-weight: 700;">Powierzchnia 1 sztuki (dla dł. L):</div>
+            <div id="paintResPerPiece" style="font-size: 18px; font-weight: 800; color: #0369a1;">0.240 m²/szt.</div>
+          </div>
+
+          <div style="background: #dcfce7; border: 1.5px solid #86efac; border-radius: 8px; padding: 10px; margin-bottom: 10px;">
+            <div style="font-size: 11px; color: #166534; font-weight: 700;">ŁĄCZNA POWIERZCHNIA DO MALOWANIA:</div>
+            <div id="paintResTotal" style="font-size: 24px; font-weight: 900; color: #15803d;">0.240 m²</div>
+          </div>
+
+          <div style="background: #fefce8; border: 1px solid #fde047; border-radius: 8px; padding: 8px 10px;">
+            <div style="font-size: 11px; color: #854d0e; font-weight: 700;">Przelicznik na 1 m² powierzchni:</div>
+            <div id="paintResForOneSqm" style="font-size: 13px; font-weight: 700; color: #713f12; margin-top: 2px;">1 m² = 4.17 mb (4.17 szt.)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="profilesModal">
   <div class="modal-box" style="width: 1250px; max-width: 96%;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -9496,6 +9596,133 @@
     document.getElementById('profilesModal').style.display = 'none';
   }
 
+  // --- PRZELICZNIK POWIERZCHNI DO MALOWANIA (NA 1 M²) ---
+  let currentPaintAreaType = 'square';
+
+  function openPaintAreaModal() {
+    renderPaintAreaSvg(currentPaintAreaType);
+    recalcPaintArea();
+    const modal = document.getElementById('paintAreaModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closePaintAreaModal() {
+    const modal = document.getElementById('paintAreaModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function selectPaintAreaType(type) {
+    currentPaintAreaType = type;
+    ['square', 'flat', 'angle', 'tee'].forEach(t => {
+      const btn = document.getElementById('btnPaintType_' + t);
+      if (btn) btn.classList.toggle('active', t === type);
+    });
+
+    const bWrap = document.getElementById('paintDimBWrapper');
+    const lblA = document.getElementById('paintLabelA');
+    const lblB = document.getElementById('paintLabelB');
+
+    if (type === 'flat') {
+      if (bWrap) bWrap.style.display = 'none';
+      if (lblA) lblA.textContent = 'Szerokość A [mm]:';
+    } else if (type === 'angle') {
+      if (bWrap) bWrap.style.display = 'block';
+      if (lblA) lblA.textContent = 'Ramię A [mm]:';
+      if (lblB) lblB.textContent = 'Ramię B [mm]:';
+    } else if (type === 'tee') {
+      if (bWrap) bWrap.style.display = 'block';
+      if (lblA) lblA.textContent = 'Stopka A [mm]:';
+      if (lblB) lblB.textContent = 'Wysokość B [mm]:';
+    } else {
+      if (bWrap) bWrap.style.display = 'block';
+      if (lblA) lblA.textContent = 'Szerokość A [mm]:';
+      if (lblB) lblB.textContent = 'Wysokość B [mm]:';
+    }
+
+    renderPaintAreaSvg(type);
+    recalcPaintArea();
+  }
+
+  function renderPaintAreaSvg(type) {
+    const box = document.getElementById('paintAreaSvgBox');
+    if (!box) return;
+
+    if (type === 'square') {
+      box.innerHTML = `
+        <svg viewBox="0 0 220 140" width="210" height="130">
+          <rect x="45" y="25" width="130" height="80" fill="#e2e8f0" stroke="#0284c7" stroke-width="3"/>
+          <rect x="57" y="37" width="106" height="56" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <text x="110" y="17" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">A (szerokość)</text>
+          <text x="195" y="69" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a" transform="rotate(90 195 69)">B (wys.)</text>
+          <text x="110" y="126" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">grubość ścianki t</text>
+        </svg>`;
+    } else if (type === 'flat') {
+      box.innerHTML = `
+        <svg viewBox="0 0 220 140" width="210" height="130">
+          <rect x="35" y="55" width="150" height="24" fill="#e2e8f0" stroke="#0284c7" stroke-width="3"/>
+          <text x="110" y="45" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">A (szerokość)</text>
+          <text x="110" y="102" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">t (grubość)</text>
+        </svg>`;
+    } else if (type === 'angle') {
+      box.innerHTML = `
+        <svg viewBox="0 0 220 140" width="210" height="130">
+          <path d="M55,20 L73,20 L73,95 L165,95 L165,113 L55,113 Z" fill="#e2e8f0" stroke="#0284c7" stroke-width="3"/>
+          <text x="38" y="68" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a" transform="rotate(-90 38 68)">B (ramię)</text>
+          <text x="110" y="130" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">A (ramię)</text>
+          <text x="115" y="86" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">grubość t</text>
+        </svg>`;
+    } else if (type === 'tee') {
+      box.innerHTML = `
+        <svg viewBox="0 0 220 140" width="210" height="130">
+          <path d="M40,25 L180,25 L180,43 L119,43 L119,115 L101,115 L101,43 L40,43 Z" fill="#e2e8f0" stroke="#0284c7" stroke-width="3"/>
+          <text x="110" y="17" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">A (stopka)</text>
+          <text x="145" y="85" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">B (wys.)</text>
+          <text x="65" y="62" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">grubość t</text>
+        </svg>`;
+    }
+  }
+
+  function recalcPaintArea() {
+    const a = parseFloat(document.getElementById('paintDimA')?.value) || 0;
+    const b = parseFloat(document.getElementById('paintDimB')?.value) || 0;
+    const t = parseFloat(document.getElementById('paintDimT')?.value) || 0;
+    const lenMm = parseFloat(document.getElementById('paintDimLen')?.value) || 0;
+    const qty = parseFloat(document.getElementById('paintDimQty')?.value) || 0;
+
+    let perimeterMm = 0;
+    if (currentPaintAreaType === 'flat') {
+      perimeterMm = 2 * (a + t);
+    } else {
+      // Profil prostokątny, kątownik i teownik mają obwód malowania 2 * (A + B)
+      perimeterMm = 2 * (a + b);
+    }
+
+    const areaPerMeter = perimeterMm / 1000; // m2 na 1 mb
+    const areaPerPiece = areaPerMeter * (lenMm / 1000); // m2 na 1 szt.
+    const totalArea = areaPerPiece * qty;
+
+    const perimEl = document.getElementById('paintResPerimeter');
+    const meterEl = document.getElementById('paintResPerMeter');
+    const pieceEl = document.getElementById('paintResPerPiece');
+    const totalEl = document.getElementById('paintResTotal');
+    const sqmEl = document.getElementById('paintResForOneSqm');
+
+    if (perimEl) perimEl.textContent = `${perimeterMm.toFixed(1)} mm`;
+    if (meterEl) meterEl.textContent = `${areaPerMeter.toFixed(3)} m²/mb`;
+    if (pieceEl) pieceEl.textContent = `${areaPerPiece.toFixed(3)} m²/szt.`;
+    if (totalEl) totalEl.textContent = `${totalArea.toFixed(3)} m²`;
+
+    if (sqmEl) {
+      if (areaPerMeter > 0 && areaPerPiece > 0) {
+        const mbFor1Sqm = 1 / areaPerMeter;
+        const pcsFor1Sqm = 1 / areaPerPiece;
+        sqmEl.textContent = `1 m² = ${mbFor1Sqm.toFixed(2)} mb (${pcsFor1Sqm.toFixed(2)} szt.)`;
+      } else {
+        sqmEl.textContent = '-';
+      }
+    }
+  }
+
 // Starsza wersja renderProfilesTable usunięta na rzecz nowej
 
   function deleteProfile(idx) {
@@ -12858,6 +13085,37 @@
     renderMaterialsItemsTable();
   }
 
+  // Przesuwanie wiersza w górę (-1) lub w dół (+1)
+  function moveMaterialItem(idx, direction) {
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= materialsOrderState.items.length) return;
+    const temp = materialsOrderState.items[idx];
+    materialsOrderState.items[idx] = materialsOrderState.items[targetIdx];
+    materialsOrderState.items[targetIdx] = temp;
+    renderMaterialsItemsTable();
+  }
+
+  // Dodanie nowego wiersza bezpośrednio pod wybranym wierszem
+  function insertMaterialItemAfter(idx) {
+    const newItem = {
+      id: Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      name: '',
+      type: 'square',
+      a: 0,
+      b: 0,
+      t: 0,
+      length: 6000,
+      qty: 1,
+      isCustom: true,
+      isPiece: false,
+      customMeterWeight: 0,
+      customUnitWeight: 0,
+      isUnrecognized: true
+    };
+    materialsOrderState.items.splice(idx + 1, 0, newItem);
+    renderMaterialsItemsTable();
+  }
+
   // Wyczyść całą listę pozycji
   function clearMaterialsList() {
     if (materialsOrderState.items.length === 0) return;
@@ -12890,6 +13148,15 @@
     let sumQty = 0;
     let sumLengthM = 0;
     let sumWeightKg = 0;
+
+    // Zliczanie powtarzających się pozycji (po nazwie) do informacyjnego podświetlenia
+    const nameCounts = {};
+    materialsOrderState.items.forEach(item => {
+      const key = (item.name || '').trim().toLowerCase();
+      if (key) {
+        nameCounts[key] = (nameCounts[key] || 0) + 1;
+      }
+    });
 
     materialsOrderState.items.forEach((it, idx) => {
       const weights = calculateItemWeights(it, density);
@@ -12932,10 +13199,14 @@
 
       const tr = document.createElement('tr');
       const isZeroWeight = (weights.totalWeight <= 0);
+      const nameKey = (it.name || '').trim().toLowerCase();
+      const isDuplicate = !!(nameKey && nameCounts[nameKey] > 1);
       if (isZeroWeight) {
         tr.className = 'mat-row-zero-weight';
       } else if (isUnrecognized) {
         tr.className = 'mat-row-unrecognized';
+      } else if (isDuplicate) {
+        tr.className = 'mat-row-duplicate';
       }
       tr.innerHTML = `
         <td style="text-align: center; font-weight: 700; color: #64748b;">${idx + 1}</td>
@@ -12999,8 +13270,13 @@
           `}
         </td>
         <td style="text-align: right; font-weight: 800; color: ${weights.totalWeight <= 0 ? '#e11d48' : '#0284c7'};">${weights.totalWeight.toFixed(3)} kg</td>
-        <td class="no-print" style="text-align: center;">
-          <button type="button" class="btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="removeMaterialItem(${idx})" title="Usuń pozycję">✕</button>
+        <td class="no-print" style="text-align: center; white-space: nowrap;">
+          <div style="display: flex; gap: 2px; justify-content: center; align-items: center;">
+            <button type="button" class="btn-secondary" style="padding: 2px 5px; font-size: 10px;" onclick="moveMaterialItem(${idx}, -1)" title="Przesuń w górę" ${idx === 0 ? 'disabled style="padding: 2px 5px; font-size: 10px; opacity: 0.35; cursor: default;"' : ''}>▲</button>
+            <button type="button" class="btn-secondary" style="padding: 2px 5px; font-size: 10px;" onclick="moveMaterialItem(${idx}, 1)" title="Przesuń w dół" ${idx === materialsOrderState.items.length - 1 ? 'disabled style="padding: 2px 5px; font-size: 10px; opacity: 0.35; cursor: default;"' : ''}>▼</button>
+            <button type="button" class="btn-primary" style="padding: 2px 6px; font-size: 11px; font-weight: 700;" onclick="insertMaterialItemAfter(${idx})" title="Dodaj wiersz poniżej">+</button>
+            <button type="button" class="btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="removeMaterialItem(${idx})" title="Usuń pozycję">✕</button>
+          </div>
         </td>
       `;
       tbody.appendChild(tr);
